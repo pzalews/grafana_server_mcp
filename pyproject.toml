@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "grafana-server-mcp"
 version = "0.1.0"
-description = "Read-only FastMCP server for Grafana, backed by the gcx CLI"
+description = "FastMCP server for Grafana, backed by the gcx CLI"
 requires-python = ">=3.12"
 license = { text = "MIT" }
 dependencies = [

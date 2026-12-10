@@ -1,0 +1,24 @@
+{
+  "apiVersion": "dashboard.grafana.app/v1",
+  "kind": "Dashboard",
+  "metadata": {
+    "annotations": {
+      "grafana.app/folder": "fold1",
+      "grafana.app/managed-by": "terraform",
+      "grafana.app/updatedTimestamp": "2026-12-01T10:00:00Z"
+    },
+    "generation": 3,
+    "labels": {"grafana.app/deprecatedInternalID": "42"},
+    "name": "abc123",
+    "namespace": "default",
+    "resourceVersion": "1000000000000001",
+    "uid": "k8s-object-uid-0001"
+  },
+  "spec": {
+    "title": "Service overview",
+    "panels": [{"id": 1, "type": "timeseries", "title": "Requests"}],
+    "schemaVersion": 41,
+    "tags": ["api"]
+  },
+  "status": {"conversion": {"failed": false, "storedVersion": "v0alpha1"}}
+}

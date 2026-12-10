@@ -1,9 +1,12 @@
 """The only place that spawns the gcx CLI.
 
 Security boundary:
-- Only allowlisted, read-only subcommands can be built (`ALLOWED_COMMANDS`), each with a fixed
-  table of allowed flag names. User input only ever lands in `--name=value` flag values, never
-  as a subcommand, flag name or positional argument.
+- Only allowlisted subcommands can be built (`ALLOWED_COMMANDS`), each with a fixed table of
+  allowed flag names. All are read-only except the dashboard create/update/delete commands.
+  User input lands in `--name=value` flag values, in one positional argument for the commands
+  in `_POSITIONAL_COMMANDS` (placed after `--`, so it can never be parsed as a flag), or on
+  stdin as a manifest for the commands in `_STDIN_COMMANDS` (read via `--filename=-`). It is
+  never a subcommand or flag name.
 - gcx runs via `asyncio.create_subprocess_exec` (no shell) with a minimal environment: no
   GRAFANA_* variables, tokens only reach gcx through the private config file at GCX_CONFIG.
 - Error text is scrubbed of every configured secret before it leaves this module.
@@ -41,6 +44,11 @@ Command = Literal[
     "datasources cloudwatch list-dimensions",
     "datasources cloudwatch list-accounts",
     "datasources cloudwatch query",
+    "dashboards search",
+    "dashboards get",
+    "dashboards create",
+    "dashboards update",
+    "dashboards delete",
 ]
 
 FlagValue = str | int | list[str] | None
@@ -80,7 +88,21 @@ _ALLOWED_FLAGS: dict[str, frozenset[str]] = {
             "to",
         }
     ),
+    # Dashboards: never --jq/--json, --config or --include-managed.
+    "dashboards search": frozenset({"tag", "folder", "limit"}),
+    "dashboards get": frozenset({"api-version"}),
+    "dashboards create": frozenset({"api-version"}),
+    "dashboards update": frozenset({"api-version"}),
+    "dashboards delete": frozenset({"api-version", "force"}),
 }
+
+# Commands that take exactly one positional argument (a dashboard name or a search query).
+_POSITIONAL_COMMANDS: frozenset[str] = frozenset(
+    {"dashboards search", "dashboards get", "dashboards update", "dashboards delete"}
+)
+# Commands that read a manifest from stdin; `--filename=-` is added by build_argv.
+_STDIN_COMMANDS: frozenset[str] = frozenset({"dashboards create", "dashboards update"})
+_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
 
 ALLOWED_COMMANDS: frozenset[str] = frozenset(_ALLOWED_FLAGS)
 
@@ -99,12 +121,30 @@ _ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 
 
 def build_argv(
-    gcx_path: str, env: str, command: Command, flags: Mapping[str, FlagValue]
+    gcx_path: str,
+    env: str,
+    command: Command,
+    flags: Mapping[str, FlagValue],
+    positional: str | None = None,
+    *,
+    stdin: bool = False,
 ) -> list[str]:
-    """Build the gcx argv for an allowlisted command; every flag rendered as --name=value."""
+    """Build the gcx argv for an allowlisted command; every flag rendered as --name=value.
+
+    `positional` (only for `_POSITIONAL_COMMANDS`) is appended after `--`. `stdin` must be set
+    exactly for `_STDIN_COMMANDS` and adds `--filename=-`.
+    """
     allowed = _ALLOWED_FLAGS.get(command)
     if allowed is None:
         raise InvalidArgumentError(f"gcx command not allowed: {command!r}")
+    if positional is not None:
+        if command not in _POSITIONAL_COMMANDS:
+            raise InvalidArgumentError(f"{command!r} takes no positional argument")
+        if _CONTROL_RE.search(positional):
+            raise InvalidArgumentError("argument must not contain control characters")
+    if stdin != (command in _STDIN_COMMANDS):
+        need = "not allowed" if stdin else "required"
+        raise InvalidArgumentError(f"stdin input is {need} for {command!r}")
     flag_args: list[str] = []
     for name, value in flags.items():
         if name not in allowed:
@@ -113,7 +153,10 @@ def build_argv(
             continue
         values = value if isinstance(value, list) else [value]
         flag_args.extend(f"--{name}={v}" for v in values)
-    return [gcx_path, *command.split(), f"--context={env}", "-o", "json", *flag_args]
+    if stdin:
+        flag_args.append("--filename=-")
+    tail = ["--", positional] if positional is not None else []
+    return [gcx_path, *command.split(), f"--context={env}", "-o", "json", *flag_args, *tail]
 
 
 def _is_hint(line: str) -> bool:
@@ -305,13 +348,22 @@ class GcxRunner:
     def _scrub(self, text: str) -> str:
         return scrub(text, self._secrets)
 
-    async def run(self, env: str, command: Command, flags: Mapping[str, FlagValue]) -> Any:
-        argv = build_argv(self._gcx_path, env, command, flags)
+    async def run(
+        self,
+        env: str,
+        command: Command,
+        flags: Mapping[str, FlagValue],
+        positional: str | None = None,
+        *,
+        stdin: bytes | None = None,
+    ) -> Any:
+        argv = build_argv(self._gcx_path, env, command, flags, positional, stdin=stdin is not None)
+        stdin_mode = asyncio.subprocess.DEVNULL if stdin is None else asyncio.subprocess.PIPE
         async with self._semaphore:
             try:
                 proc = await asyncio.create_subprocess_exec(
                     *argv,
-                    stdin=asyncio.subprocess.DEVNULL,
+                    stdin=stdin_mode,
                     stdout=asyncio.subprocess.PIPE,
                     stderr=asyncio.subprocess.PIPE,
                     env=self._env,
@@ -321,7 +373,7 @@ class GcxRunner:
                     f"could not start gcx: {exc.strerror or type(exc).__name__}"
                 ) from None
             try:
-                out_b, err_b = await asyncio.wait_for(proc.communicate(), self._timeout)
+                out_b, err_b = await asyncio.wait_for(proc.communicate(stdin), self._timeout)
             except TimeoutError:
                 await _kill(proc)
                 raise GcxTimeoutError(

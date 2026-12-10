@@ -1,0 +1,10 @@
+{
+  "kind": "DashboardSearchResultList",
+  "apiVersion": "dashboard.grafana.app/v0alpha1",
+  "items": [
+    {"kind": "DashboardHit", "metadata": {"name": "dash-uid-1"},
+     "spec": {"title": "Service overview", "folder": "folder-uid-1", "tags": null}},
+    {"kind": "DashboardHit", "metadata": {"name": "dash-uid-2"},
+     "spec": {"title": "Queue depth", "folder": "", "tags": ["cloudwatch"]}}
+  ]
+}

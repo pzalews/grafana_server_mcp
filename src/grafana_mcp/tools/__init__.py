@@ -13,6 +13,13 @@ from .cloudwatch import (
     cloudwatch_list_regions,
     cloudwatch_query,
 )
+from .dashboards import (
+    create_dashboard,
+    delete_dashboard,
+    get_dashboard,
+    search_dashboards,
+    update_dashboard,
+)
 from .datasources import list_datasources
 from .environments import list_environments
 from .folders import list_folders
@@ -25,6 +32,11 @@ def register_all_tools(mcp: FastMCP) -> None:
         list_environments,
         list_datasources,
         list_folders,
+        search_dashboards,
+        get_dashboard,
+        create_dashboard,
+        update_dashboard,
+        delete_dashboard,
         metrics_list_names,
         metrics_labels,
         metrics_query,

@@ -16,15 +16,31 @@ PROD_TOKEN = "glsa_prod_secret_token_value"
 
 
 class FakeRunner:
-    """Records (env, command, flags) and returns canned data per command."""
+    """Records (env, command, flags) and returns canned data per command.
+
+    Calls with a positional argument or stdin are also recorded in `full_calls` as
+    (env, command, flags, positional, stdin). A response that is an Exception is raised.
+    """
 
     def __init__(self, responses: dict[str, Any] | None = None) -> None:
         self.calls: list[tuple[str, str, dict[str, Any]]] = []
+        self.full_calls: list[tuple[str, str, dict[str, Any], str | None, bytes | None]] = []
         self.responses: dict[str, Any] = responses or {}
 
-    async def run(self, env: str, command: str, flags: dict[str, Any]) -> Any:
+    async def run(
+        self,
+        env: str,
+        command: str,
+        flags: dict[str, Any],
+        positional: str | None = None,
+        *,
+        stdin: bytes | None = None,
+    ) -> Any:
         self.calls.append((env, command, dict(flags)))
+        self.full_calls.append((env, command, dict(flags), positional, stdin))
         data = self.responses.get(command, {})
+        if isinstance(data, Exception):
+            raise data
         if command == "datasources list" and isinstance(data, dict) and "datasources" in data:
             wanted = flags.get("type")
             return {
@@ -56,7 +72,7 @@ def ctx(runner: FakeRunner) -> Any:
             name="prod", url="https://grafana.example.com", token=SecretStr(PROD_TOKEN), org_id=2
         ),
     }
-    settings = SimpleNamespace(grafana_max_result_chars=50_000)
+    settings = SimpleNamespace(grafana_max_result_chars=50_000, grafana_max_dashboard_chars=200_000)
     return SimpleNamespace(
         lifespan_context={"settings": settings, "envs": envs, "runner": runner, "ds_cache": {}}
     )

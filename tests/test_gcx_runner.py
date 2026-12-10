@@ -68,7 +68,7 @@ def test_build_argv_list_and_int_flags() -> None:
     assert argv[6:] == ["--match=up", '--match=job="a"', "--limit=5"]
 
 
-@pytest.mark.parametrize("command", ["api", "dashboards delete", "config set", "metrics"])
+@pytest.mark.parametrize("command", ["api", "dashboards restore", "config set", "metrics"])
 def test_build_argv_rejects_unknown_command(command: str) -> None:
     with pytest.raises(InvalidArgumentError):
         build_argv("gcx", "prod", command, {})  # type: ignore[arg-type]
@@ -80,9 +80,12 @@ def test_build_argv_rejects_unknown_flag(flags: dict[str, str]) -> None:
         build_argv("gcx", "prod", "metrics query", flags)
 
 
-def test_allowlist_is_read_only() -> None:
+WRITE_COMMANDS = {"dashboards create", "dashboards update", "dashboards delete"}
+
+
+def test_allowlist_is_read_only_except_dashboard_writes() -> None:
     assert ALLOWED_COMMANDS
-    for cmd in ALLOWED_COMMANDS:
+    for cmd in ALLOWED_COMMANDS - WRITE_COMMANDS:
         words = cmd.split()
         assert (
             len(words) == 2
@@ -91,6 +94,56 @@ def test_allowlist_is_read_only() -> None:
         )
         for bad in FORBIDDEN_WORDS:
             assert bad not in words, cmd
+    assert WRITE_COMMANDS <= ALLOWED_COMMANDS
+
+
+@pytest.mark.parametrize("command", sorted(ALLOWED_COMMANDS))
+def test_no_dangerous_flags_allowed(command: str) -> None:
+    for flag in ("jq", "json", "config", "include-managed", "open", "share-link", "filename"):
+        with pytest.raises(InvalidArgumentError):
+            build_argv("gcx", "prod", command, {flag: "x"})  # type: ignore[arg-type]
+
+
+def test_build_argv_positional_after_double_dash() -> None:
+    argv = build_argv(
+        "gcx", "prod", "dashboards delete", {"api-version": "v1", "force": "true"}, "--evil"
+    )
+    assert argv == [
+        "gcx",
+        "dashboards",
+        "delete",
+        "--context=prod",
+        "-o",
+        "json",
+        "--api-version=v1",
+        "--force=true",
+        "--",
+        "--evil",
+    ]
+
+
+def test_build_argv_stdin_adds_filename_dash() -> None:
+    argv = build_argv("gcx", "dev", "dashboards update", {}, "abc", stdin=True)
+    assert argv[-3:] == ["--filename=-", "--", "abc"]
+
+
+def test_build_argv_rejects_positional_for_other_commands() -> None:
+    with pytest.raises(InvalidArgumentError):
+        build_argv("gcx", "prod", "metrics query", {}, "x")
+
+
+def test_build_argv_rejects_control_chars_in_positional() -> None:
+    with pytest.raises(InvalidArgumentError):
+        build_argv("gcx", "prod", "dashboards get", {}, "a\nb")
+
+
+@pytest.mark.parametrize(
+    ("command", "stdin"),
+    [("dashboards create", False), ("dashboards update", False), ("dashboards get", True)],
+)
+def test_build_argv_stdin_must_match_command(command: str, stdin: bool) -> None:
+    with pytest.raises(InvalidArgumentError):
+        build_argv("gcx", "prod", command, {}, stdin=stdin)  # type: ignore[arg-type]
 
 
 def test_build_argv_resources_get_folders() -> None:
@@ -435,3 +488,19 @@ async def test_successful_result_is_scrubbed(tmp_path: Path) -> None:
     result = await runner.run("dev", "datasources list", {})
     assert secret not in str(result)
     assert "***" in str(result)
+
+
+async def test_run_sends_stdin(tmp_path: Path) -> None:
+    runner = _runner(write_fake_gcx(tmp_path, "echo_stdin"), tmp_path)
+    out = await runner.run("dev", "dashboards create", {}, stdin=b'{"kind": "Dashboard"}')
+    assert out == {
+        "argv": ["dashboards", "create", "--context=dev", "-o", "json", "--filename=-"],
+        "stdin": '{"kind": "Dashboard"}',
+    }
+
+
+async def test_run_without_stdin_gives_empty_stdin(tmp_path: Path) -> None:
+    runner = _runner(write_fake_gcx(tmp_path, "echo_stdin"), tmp_path)
+    out = await runner.run("dev", "dashboards get", {}, "abc")
+    assert out["stdin"] == ""
+    assert out["argv"][-2:] == ["--", "abc"]

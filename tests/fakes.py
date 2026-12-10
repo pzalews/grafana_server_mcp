@@ -57,6 +57,8 @@ elif mode == "sleep":
     print(json.dumps({{"slept": sleep_s}}))
 elif mode == "echo_argv":
     print(json.dumps(sys.argv[1:]))
+elif mode == "echo_stdin":
+    print(json.dumps({{"argv": sys.argv[1:], "stdin": sys.stdin.read()}}))
 elif mode == "echo_env":
     print(json.dumps(dict(os.environ)))
 else:

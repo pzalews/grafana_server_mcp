@@ -1,11 +1,12 @@
 # Grafana Server MCP
 
-Read-only FastMCP server for Grafana metrics (Prometheus) and logs (Loki), plus datasource
-and folder listings. It wraps the [`gcx`](https://github.com/grafana/gcx) CLI, supports
+FastMCP server for Grafana metrics (Prometheus), logs (Loki) and CloudWatch, datasource and
+folder listings, and dashboard management (search, get, create, update, delete). It wraps the [`gcx`](https://github.com/grafana/gcx) CLI, supports
 several Grafana environments at once (e.g. `dev`, `stg-west`, `prod`) and runs as a
 localhost-only Docker/Podman compose service.
 
-Only an allowlist of read-only `gcx` subcommands is ever executed; there are no write tools.
+Only an allowlist of `gcx` subcommands is ever executed. All are read-only except dashboard
+create, update and delete.
 
 ## Tools
 
@@ -30,6 +31,21 @@ and may be omitted when the environment has exactly one datasource of the needed
 | `cloudwatch_list_dimensions` | Dimension keys of one metric. |
 | `cloudwatch_list_accounts` | Linked AWS accounts (cross-account monitoring datasources only). |
 | `cloudwatch_query` | CloudWatch metric query: namespace, metric, statistic, period, `dimensions` filter; `since` (default 1h) or `from`/`to`. |
+| `search_dashboards` | Dashboards matching title text (`query`), `tags` and/or `folder_uids`: uid, title, folderUid, tags. |
+| `get_dashboard` | One dashboard by UID as classic dashboard JSON, plus `resourceVersion`, folderUid and url. Never truncated. |
+| `create_dashboard` | **Write.** New dashboard from dashboard JSON (`title` required; `uid` optional, else generated), optionally in `folder_uid`. |
+| `update_dashboard` | **Write.** Replace a dashboard's JSON. Requires the `resource_version` from `get_dashboard`; stays in its folder unless `folder_uid` is given. |
+| `delete_dashboard` | **Write.** Delete by UID; `title` must equal the current title exactly. |
+
+### Dashboards
+
+Dashboards use the classic JSON model (`dashboard.grafana.app/v1`: `panels`, `templating`,
+`gridPos`, ...), the same JSON as Grafana's "Export → JSON". To change one:
+`get_dashboard` → edit the returned `dashboard` → `update_dashboard` with the same `uid` and the
+returned `resourceVersion`. If someone changed the dashboard in between, the update fails with
+a conflict; fetch it again and re-apply the edit. Updates keep the current metadata (folder,
+`managed-by` and other annotations). Dashboards provisioned from files or managed by another
+tool may refuse changes; the Grafana error is returned as is.
 
 CloudWatch support covers **metrics only** (gcx has no CloudWatch Logs Insights support). AWS
 credentials stay in the Grafana datasource; the MCP server never sees them.
@@ -86,6 +102,7 @@ with every non-alphanumeric character replaced by `_` (`stg-west` → `GRAFANA_S
 | `GRAFANA_GCX_TIMEOUT` | No | Per-call gcx timeout in seconds (default `60`) |
 | `GRAFANA_MAX_CONCURRENCY` | No | Max concurrent gcx processes (default `4`) |
 | `GRAFANA_MAX_RESULT_CHARS` | No | Result size cap (default `50000`) |
+| `GRAFANA_MAX_DASHBOARD_CHARS` | No | Largest dashboard `get_dashboard` returns (default `200000`); larger ones are an error, never truncated |
 | `GRAFANA_GCX_PATH` | No | gcx binary (default `gcx`; the image ships gcx 1.7.1) |
 | `GRAFANA_LOG_PATH` | No | Structured JSON log file (set by compose to a volume) |
 | `GRAFANA_MCP_PORT` | No | Host port for compose (default `8004`, always bound to `127.0.0.1`) |
@@ -115,8 +132,15 @@ This uses the `gcx` on your `PATH` and the same `GRAFANA_*` variables (read from
 
 - **Localhost only.** The MCP endpoint has no authentication. Compose publishes it on
   `127.0.0.1` only; do not publish the port beyond localhost.
-- **Read-only.** Only allowlisted read-only gcx subcommands can run. Still, use
-  **Viewer-role service-account tokens** so the credentials themselves cannot write.
+- **Dashboard writes are enabled for every environment.** `create_dashboard`,
+  `update_dashboard` and `delete_dashboard` work wherever the token allows them. What an
+  environment can do is decided by its **service-account token role**: use a **Viewer** token
+  for environments that must stay read-only (e.g. prod), and an **Editor** token (or one with
+  folder-scoped permissions) where dashboard changes are wanted. All other tools are read-only.
+- **Allowlisted gcx only.** User input reaches gcx only as `--flag=value` values, as one
+  validated UID/search argument after `--`, or as a dashboard manifest on stdin. Flags such as
+  `--include-managed`, `--jq` and `--config` are never allowed. Updates require the
+  `resourceVersion` (no blind overwrites); deletes require the exact title.
 - **Tokens.** `grafana.env` is written with mode `0600` and is gitignored and excluded from the
   image build context. Inside the container the tokens live in the environment and in a
   gcx config on a tmpfs; anyone who can run `docker inspect` on your host can read them.

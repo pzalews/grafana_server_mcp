@@ -21,4 +21,9 @@ async def test_create_server_registers_tools() -> None:
         "cloudwatch_list_dimensions",
         "cloudwatch_list_accounts",
         "cloudwatch_query",
+        "search_dashboards",
+        "get_dashboard",
+        "create_dashboard",
+        "update_dashboard",
+        "delete_dashboard",
     } <= {t.name for t in tools}

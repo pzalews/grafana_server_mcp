@@ -110,6 +110,7 @@ class Settings(BaseSettings):
     grafana_gcx_timeout: float = Field(default=60, gt=0)
     grafana_max_concurrency: int = Field(default=4, ge=1)
     grafana_max_result_chars: int = Field(default=50_000, ge=1000)
+    grafana_max_dashboard_chars: int = Field(default=200_000, ge=1000)
     grafana_gcx_config_dir: str | None = None
     grafana_log_path: str | None = None
 
@@ -132,5 +133,6 @@ class Settings(BaseSettings):
             "gcx_timeout": self.grafana_gcx_timeout,
             "max_concurrency": self.grafana_max_concurrency,
             "max_result_chars": self.grafana_max_result_chars,
+            "max_dashboard_chars": self.grafana_max_dashboard_chars,
             "transport": self.mcp_transport,
         }
