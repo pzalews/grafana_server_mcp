@@ -96,59 +96,29 @@ def _dimensions(dims: dict[str, str] | None) -> list[str] | None:
 
 
 def compact_cloudwatch(data: Any) -> Any:
-    """Compact Grafana data frames to [{"labels", "values": [[ts, v], ...]}].
+    """Compact gcx frames to [{"name", "labels", "values": [[ts, v], ...]}].
 
-    Accepts `{"results": {ref: {"frames": [...]}}}`, `{"frames": [...]}` or a list of frames.
+    gcx returns `{"frames": [{"name", "labels", "timestamps": [...], "values": [...]}]}`.
     Any unrecognised shape is passed through unchanged.
     """
-    frames: list[Any] | None = None
-    if isinstance(data, dict) and isinstance(data.get("results"), dict):
-        frames = []
-        for res in data["results"].values():
-            if not isinstance(res, dict) or not isinstance(res.get("frames"), list):
-                return data
-            frames.extend(res["frames"])
-    elif isinstance(data, dict) and isinstance(data.get("frames"), list):
-        frames = data["frames"]
-    elif (
-        isinstance(data, list) and data and all(isinstance(f, dict) and "schema" in f for f in data)
-    ):
-        frames = data
-    if frames is None:
+    frames = data.get("frames") if isinstance(data, dict) else None
+    if not isinstance(frames, list):
         return data
-
     out: list[dict[str, Any]] = []
     for frame in frames:
-        series = _frame_series(frame)
-        if series is None:
+        if not isinstance(frame, dict):
             return data
-        out.extend(series)
+        times, values = frame.get("timestamps"), frame.get("values")
+        if not isinstance(times, list) or not isinstance(values, list):
+            return data
+        out.append(
+            {
+                "name": frame.get("name"),
+                "labels": frame.get("labels") or {},
+                "values": [[t, v] for t, v in zip(times, values, strict=False)],
+            }
+        )
     return out
-
-
-def _frame_series(frame: Any) -> list[dict[str, Any]] | None:
-    if not isinstance(frame, dict):
-        return None
-    fields = (frame.get("schema") or {}).get("fields")
-    values = (frame.get("data") or {}).get("values")
-    if not isinstance(fields, list) or not isinstance(values, list):
-        return None
-    if len(fields) != len(values) or not all(isinstance(f, dict) for f in fields):
-        return None
-    time_idx = next((i for i, f in enumerate(fields) if f.get("type") == "time"), None)
-    if time_idx is None or not isinstance(values[time_idx], list):
-        return None
-    times = values[time_idx]
-    series: list[dict[str, Any]] = []
-    for i, field in enumerate(fields):
-        if i == time_idx:
-            continue
-        column = values[i]
-        if not isinstance(column, list):
-            return None
-        points = [list(p) for p in zip(times, column, strict=False)]
-        series.append({"labels": field.get("labels") or {}, "values": points})
-    return series
 
 
 async def cloudwatch_list_regions(
@@ -271,7 +241,7 @@ async def cloudwatch_query(
     from_: Annotated[str | None, Field(alias="from")] = None,
     to: str | None = None,
 ) -> dict[str, Any]:
-    """Run a CloudWatch metric query; returns [{"labels", "values": [[ts_ms, v], ...]}].
+    """Run a CloudWatch metric query; returns [{"name", "labels", "values": [[ts, v], ...]}].
 
     Structured, no expression language: `namespace` (e.g. "AWS/EC2"), `metric` (e.g.
     "CPUUtilization"), `statistic` (Average, Sum, Maximum, Minimum, SampleCount, or e.g. "p99"),

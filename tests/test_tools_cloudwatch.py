@@ -161,8 +161,9 @@ async def test_query_returns_compacted(ctx: Any, runner: FakeRunner) -> None:
     out = await cloudwatch_query(ctx, "dev", "us-east-1", "AWS/EC2", "CPUUtilization")
     assert out["result"] == [
         {
-            "labels": {"InstanceId": "i-0123456789abcdef0"},
-            "values": [[1700000000000, 1.5], [1700000300000, 2.25]],
+            "name": "i-0123456789abcdef0",
+            "labels": {"Series": "i-0123456789abcdef0"},
+            "values": [["2024-01-01T00:00:00Z", 1.5], ["2024-01-01T00:05:00Z", 2.25]],
         }
     ]
 
@@ -226,3 +227,5 @@ async def test_discovery_rejects_bad_region(ctx: Any, runner: FakeRunner) -> Non
 def test_compact_cloudwatch_passes_unknown_shapes() -> None:
     assert compact_cloudwatch({"foo": 1}) == {"foo": 1}
     assert compact_cloudwatch([1, 2]) == [1, 2]
+    broken = {"frames": [{"name": "x", "values": [1]}]}  # no timestamps
+    assert compact_cloudwatch(broken) == broken
