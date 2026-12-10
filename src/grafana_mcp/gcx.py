@@ -35,6 +35,12 @@ Command = Literal[
     "logs query",
     "logs metrics",
     "resources get folders",
+    "datasources cloudwatch list-regions",
+    "datasources cloudwatch list-namespaces",
+    "datasources cloudwatch list-metrics",
+    "datasources cloudwatch list-dimensions",
+    "datasources cloudwatch list-accounts",
+    "datasources cloudwatch query",
 ]
 
 FlagValue = str | int | list[str] | None
@@ -49,6 +55,31 @@ _ALLOWED_FLAGS: dict[str, frozenset[str]] = {
     "logs metrics": frozenset({"datasource", "expr", "since", "from", "to", "step"}),
     # The resource kind is part of the fixed command, never user input.
     "resources get folders": frozenset(),
+    # CloudWatch: never --open (browser), --share-link, --jq/--json or --config.
+    "datasources cloudwatch list-regions": frozenset({"datasource"}),
+    "datasources cloudwatch list-namespaces": frozenset({"datasource", "region", "account-id"}),
+    "datasources cloudwatch list-metrics": frozenset(
+        {"datasource", "region", "namespace", "account-id"}
+    ),
+    "datasources cloudwatch list-dimensions": frozenset(
+        {"datasource", "region", "namespace", "metric", "account-id"}
+    ),
+    "datasources cloudwatch list-accounts": frozenset({"datasource", "region"}),
+    "datasources cloudwatch query": frozenset(
+        {
+            "datasource",
+            "region",
+            "namespace",
+            "metric",
+            "statistic",
+            "period",
+            "dimensions",
+            "account-id",
+            "since",
+            "from",
+            "to",
+        }
+    ),
 }
 
 ALLOWED_COMMANDS: frozenset[str] = frozenset(_ALLOWED_FLAGS)

@@ -59,12 +59,14 @@ def create_server() -> FastMCP:
     mcp = FastMCP(
         name="Grafana MCP",
         instructions=(
-            "Read-only access to Grafana metrics (Prometheus) and logs (Loki) via gcx, plus "
-            "datasource and folder listings. "
+            "Read-only access to Grafana metrics (Prometheus), logs (Loki) and AWS CloudWatch "
+            "metrics via gcx, plus datasource and folder listings. "
             "Always pass `env` exactly as returned by list_environments. "
             "Workflow: list_environments → list_datasources → metrics_list_names / "
             "metrics_labels / logs_labels to discover names and labels → metrics_query / "
-            "logs_query / logs_metrics. Prefer narrow time ranges and label selectors."
+            "logs_query / logs_metrics. For CloudWatch: cloudwatch_list_regions → "
+            "cloudwatch_list_namespaces → cloudwatch_list_metrics → cloudwatch_list_dimensions → "
+            "cloudwatch_query. Prefer narrow time ranges and label selectors."
         ),
         lifespan=_lifespan,
     )

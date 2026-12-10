@@ -24,6 +24,15 @@ and may be omitted when the environment has exactly one datasource of the needed
 | `logs_labels` | Loki label names, or the values of one label. |
 | `logs_query` | LogQL log query, newest first (`limit` default 100, max 1000). |
 | `logs_metrics` | LogQL metric query (e.g. `sum by (level) (count_over_time(...[5m]))`). |
+| `cloudwatch_list_regions` | AWS regions exposed by a CloudWatch datasource. |
+| `cloudwatch_list_namespaces` | CloudWatch namespaces in a region (e.g. `AWS/EC2`). |
+| `cloudwatch_list_metrics` | Metrics of a namespace in a region. |
+| `cloudwatch_list_dimensions` | Dimension keys of one metric. |
+| `cloudwatch_list_accounts` | Linked AWS accounts (cross-account monitoring datasources only). |
+| `cloudwatch_query` | CloudWatch metric query: namespace, metric, statistic, period, `dimensions` filter; `since` (default 1h) or `from`/`to`. |
+
+CloudWatch support covers **metrics only** (gcx has no CloudWatch Logs Insights support). AWS
+credentials stay in the Grafana datasource; the MCP server never sees them.
 
 Results are compacted and capped (50 000 characters by default) and say when they were
 truncated. gcx errors are returned as tool errors with any token scrubbed.
@@ -113,6 +122,11 @@ This uses the `gcx` on your `PATH` and the same `GRAFANA_*` variables (read from
   gcx config on a tmpfs; anyone who can run `docker inspect` on your host can read them.
   This is acceptable for a single-user workstation, not for a shared host.
 - Tokens are never logged or returned by tools; gcx output is scrubbed of them.
+- **CloudWatch inputs are validated** before gcx runs: region, namespace, statistic, period and
+  account ID must match strict patterns, and at most 30 dimensions are accepted. Dimension keys
+  and values may not contain `,`, `"` or control characters, because gcx parses `--dimensions`
+  as CSV and these characters could inject extra filters. gcx flags such as `--open`,
+  `--share-link`, `--jq` and `--config` are never allowed.
 
 ## Troubleshooting
 

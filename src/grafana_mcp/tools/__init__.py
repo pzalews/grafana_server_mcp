@@ -5,6 +5,14 @@ from typing import Any
 
 from fastmcp import FastMCP
 
+from .cloudwatch import (
+    cloudwatch_list_accounts,
+    cloudwatch_list_dimensions,
+    cloudwatch_list_metrics,
+    cloudwatch_list_namespaces,
+    cloudwatch_list_regions,
+    cloudwatch_query,
+)
 from .datasources import list_datasources
 from .environments import list_environments
 from .folders import list_folders
@@ -23,6 +31,12 @@ def register_all_tools(mcp: FastMCP) -> None:
         logs_labels,
         logs_query,
         logs_metrics,
+        cloudwatch_list_regions,
+        cloudwatch_list_namespaces,
+        cloudwatch_list_metrics,
+        cloudwatch_list_dimensions,
+        cloudwatch_list_accounts,
+        cloudwatch_query,
     ]
     for fn in tools:
         mcp.add_tool(fn)

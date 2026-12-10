@@ -84,7 +84,11 @@ def test_allowlist_is_read_only() -> None:
     assert ALLOWED_COMMANDS
     for cmd in ALLOWED_COMMANDS:
         words = cmd.split()
-        assert len(words) == 2 or words[:2] == ["resources", "get"]
+        assert (
+            len(words) == 2
+            or words[:2] == ["resources", "get"]
+            or words[:2] == ["datasources", "cloudwatch"]
+        )
         for bad in FORBIDDEN_WORDS:
             assert bad not in words, cmd
 
@@ -101,6 +105,55 @@ def test_build_argv_resources_get_folders() -> None:
     ]
     with pytest.raises(InvalidArgumentError):
         build_argv("gcx", "prod", "resources get folders", {"name": "x"})
+
+
+def test_build_argv_cloudwatch_query_repeats_dimensions() -> None:
+    argv = build_argv(
+        "gcx",
+        "prod",
+        "datasources cloudwatch query",
+        {
+            "datasource": "cw",
+            "region": "us-east-1",
+            "namespace": "AWS/EC2",
+            "metric": "CPUUtilization",
+            "dimensions": ["InstanceId=i-1", "AutoScalingGroupName=*"],
+            "account-id": "all",
+        },
+    )
+    assert argv[:7] == ["gcx", "datasources", "cloudwatch", "query", "--context=prod", "-o", "json"]
+    assert argv[7:] == [
+        "--datasource=cw",
+        "--region=us-east-1",
+        "--namespace=AWS/EC2",
+        "--metric=CPUUtilization",
+        "--dimensions=InstanceId=i-1",
+        "--dimensions=AutoScalingGroupName=*",
+        "--account-id=all",
+    ]
+
+
+CLOUDWATCH_COMMANDS = sorted(c for c in ALLOWED_COMMANDS if c.startswith("datasources cloudwatch"))
+
+
+def test_cloudwatch_commands_allowlisted() -> None:
+    assert {c.split()[-1] for c in CLOUDWATCH_COMMANDS} == {
+        "list-regions",
+        "list-namespaces",
+        "list-metrics",
+        "list-dimensions",
+        "list-accounts",
+        "query",
+    }
+
+
+@pytest.mark.parametrize("command", CLOUDWATCH_COMMANDS)
+@pytest.mark.parametrize(
+    "flag", ["open", "share-link", "jq", "json", "config", "output", "context"]
+)
+def test_cloudwatch_rejects_dangerous_flags(command: str, flag: str) -> None:
+    with pytest.raises(InvalidArgumentError):
+        build_argv("gcx", "prod", command, {flag: "x"})  # type: ignore[arg-type]
 
 
 def test_hostile_expr_is_single_flag_value() -> None:

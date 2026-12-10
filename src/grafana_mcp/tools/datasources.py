@@ -20,7 +20,8 @@ async def list_datasources(
 
     `type` restricts to one datasource type, e.g. "prometheus", "loki" or "cloudwatch"
     (default: all types); `name` is a case-insensitive substring filter.
-    Only Prometheus and Loki datasources can be queried by the other tools.
+    Prometheus, Loki and CloudWatch (metrics only) datasources can be queried by the
+    other tools.
     """
     async with log_tool_call("list_datasources", env):
         require_env(ctx, env)

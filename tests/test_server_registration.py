@@ -15,4 +15,10 @@ async def test_create_server_registers_tools() -> None:
         "logs_labels",
         "logs_query",
         "logs_metrics",
+        "cloudwatch_list_regions",
+        "cloudwatch_list_namespaces",
+        "cloudwatch_list_metrics",
+        "cloudwatch_list_dimensions",
+        "cloudwatch_list_accounts",
+        "cloudwatch_query",
     } <= {t.name for t in tools}

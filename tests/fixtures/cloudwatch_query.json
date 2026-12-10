@@ -1,0 +1,19 @@
+{
+  "results": {
+    "A": {
+      "status": 200,
+      "frames": [
+        {
+          "schema": {
+            "name": "CPUUtilization",
+            "fields": [
+              {"name": "Time", "type": "time"},
+              {"name": "Value", "type": "number", "labels": {"InstanceId": "i-0123456789abcdef0"}}
+            ]
+          },
+          "data": {"values": [[1700000000000, 1700000300000], [1.5, 2.25]]}
+        }
+      ]
+    }
+  }
+}

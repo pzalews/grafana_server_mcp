@@ -15,7 +15,7 @@ from grafana_mcp.exceptions import (
 )
 from grafana_mcp.gcx import GcxRunner, fit_result
 
-DsType = Literal["prometheus", "loki"]
+DsType = Literal["prometheus", "loki", "cloudwatch"]
 DS_CACHE_TTL = 300.0
 
 
