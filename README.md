@@ -103,7 +103,7 @@ with every non-alphanumeric character replaced by `_` (`stg-west` → `GRAFANA_S
 | `GRAFANA_MAX_CONCURRENCY` | No | Max concurrent gcx processes (default `4`) |
 | `GRAFANA_MAX_RESULT_CHARS` | No | Result size cap (default `50000`) |
 | `GRAFANA_MAX_DASHBOARD_CHARS` | No | Largest dashboard `get_dashboard` returns (default `200000`); larger ones are an error, never truncated |
-| `GRAFANA_GCX_PATH` | No | gcx binary (default `gcx`; the image ships gcx 1.7.1) |
+| `GRAFANA_GCX_PATH` | No | gcx binary (default `gcx`; the image ships gcx 1.10.0) |
 | `GRAFANA_LOG_PATH` | No | Structured JSON log file (set by compose to a volume) |
 | `GRAFANA_MCP_PORT` | No | Host port for compose (default `8004`, always bound to `127.0.0.1`) |
 | `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY` | No | Passed through to gcx |
@@ -181,7 +181,7 @@ spaces. In host-network mode the port is the one the server binds (`MCP_HTTP_POR
 ## Image
 
 Multi-stage build on `python:3.12-slim`, runs as the non-root `mcp` user. gcx is downloaded
-from the official `grafana/gcx` GitHub release (`--build-arg GCX_VERSION=1.7.1`) and verified
+from the official `grafana/gcx` GitHub release (`--build-arg GCX_VERSION=1.10.0`) and verified
 against the release's `checksums.txt`. The image contains no configuration and no secrets.
 
 ## License

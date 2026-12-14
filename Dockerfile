@@ -19,7 +19,7 @@ RUN python -m venv /opt/venv \
 # the release's checksum file.
 FROM docker.io/library/python:3.15-slim AS gcx
 
-ARG GCX_VERSION=1.7.1
+ARG GCX_VERSION=1.10.0
 ARG TARGETARCH
 
 WORKDIR /tmp/gcx
